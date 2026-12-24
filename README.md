@@ -1,22 +1,30 @@
-# Flight Center ZIP importer
+# Flight Center
 
-This repository has a GitHub Actions workflow that replaces the default branch's project files with a ZIP attached to a published GitHub Release.
+Fake airline site for your home airport: book, get approved, check in, get a QR boarding pass, scan it at security and at the gate. Includes a bank, a staff panel and a live departures board.
 
-## Upload a new project version
+## Setup (about 10 minutes)
 
-1. Open the repository's **Releases** page and choose **Draft a new release**.
-2. Create a new tag (for example, `upload-2026-12-25`) targeting the default branch.
-3. Attach exactly one `.zip` file containing the replacement project.
-4. Publish the release.
+1. **Supabase**: create a free project, open SQL Editor, paste `supabase/schema.sql`, run it.
+2. **Keys**: Project Settings > API. Copy the Project URL and the `service_role` key.
+3. **Vercel**: import this repo and add three environment variables:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `STAFF_PASSWORD` (anything you like)
+4. Deploy. Open `/staff` and log in with your staff password.
 
-GitHub Actions validates and extracts the ZIP, removes the existing project files, copies in the new files, then commits the replacement to the default branch. The first ZIP works even when the repository contains no project files.
+## Pages
 
-The ZIP may contain a single enclosing top-level folder; when it does, that folder is treated as the project root. Otherwise, the ZIP root is used. Archives must not contain Git metadata, unsafe paths, symbolic links, or more than 2 GiB of uncompressed content.
+- `/` sign up / log in (everyone starts with $500)
+- `/book`, `/trips`, `/bank` for passengers
+- `/staff` approvals, flights (gate, status, delays), money
+- `/staff/scan` camera scanner: Security and Boarding gate modes, fullscreen green tick or red cross
+- `/board` departures board for a TV
 
-## What is preserved
+## Run locally
 
-The importer workflow at `.github/workflows/replace-from-release-zip.yml` is kept so later uploads continue to work. Git history and release tags are also retained. Other repository files, including any other workflows, are replaced by the ZIP.
-
-## Vercel
-
-Once the repository is linked to the Vercel project, each successful replacement commit can trigger a deployment from the default branch.
+```
+cp .env.example .env.local   # fill in the values
+npm install
+npm run dev
+```
+Camera scanning needs HTTPS, which Vercel provides (localhost also works).
