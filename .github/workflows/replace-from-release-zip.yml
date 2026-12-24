@@ -91,7 +91,7 @@ jobs:
           root = entries[0] if len(entries) == 1 and entries[0].is_dir() else output
           print(f"ZIP extracted successfully. Project root: {root}")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              env.write(f"PROJECT_ZIP_ROOT={root}\\n")
+              env.write(f"PROJECT_ZIP_ROOT={root}\n")
           PY
 
       - name: Replace all project files (keep this importer)
