@@ -26,7 +26,10 @@ export async function POST(req, { params }) {
       if (name.length < 2) return fail('Enter your full name');
       if (!/^\d{4}$/.test(b.pin || '')) return fail('PIN must be 4 digits');
       const { data, error } = await s.from('users').insert({ name, pin: b.pin }).select().single();
-      if (error) return fail('That name is already taken. Log in instead.');
+      if (error) {
+    if (error.code === '23505') return fail('That name is already taken. Log in instead.');
+      return fail('Database error: ' + error.message, 500);
+    }
       await s.rpc('charge', { p_user: data.id, p_amount: 500, p_desc: 'Welcome deposit' });
       return ok({ user: { uid: data.id, pin: data.pin, name: data.name } });
     }
