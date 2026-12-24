@@ -57,7 +57,7 @@ function Approvals({ pw }) {
       <h2>Waiting for approval</h2>
       {list.filter((b) => b.status === 'pending').map((b) => (
         <div className="card row" key={b.id}>
-          <div><b>{b.passenger_name}</b>, {b.flights.code} to {b.flights.destination}, seat {b.seat}<br /><span className="muted">Account {b.users.name}, ref {b.ref}, paid {money(b.price)}</span></div>
+          <div><b>{b.passenger_name}</b>, {b.flights.code} to {b.flights.destination}, seat {b.seat}<br /><span className="muted">Account {b.users.name}, ref {b.ref}, paid {money(b.price)}<br />Passport/ID: <b>{b.passport}</b>, bags {b.bags}, meal {b.meal}</span></div>
           <div><button className="green" onClick={() => decide(b.id, true)}>Approve</button> <button className="red" onClick={() => decide(b.id, false)}>Reject</button></div>
         </div>
       ))}
@@ -65,7 +65,7 @@ function Approvals({ pw }) {
       <h2>All passengers</h2>
       {list.filter((b) => b.status !== 'pending').map((b) => (
         <div className="card row" key={b.id}>
-          <div>{b.passenger_name}, {b.flights.code}, seat {b.seat} <span className="muted">({b.ref})</span></div>
+          <div>{b.passenger_name}, {b.flights.code}, seat {b.seat} <span className="muted">({b.ref}, bags {b.bags}, meal {b.meal})</span></div>
           <span className={'chip ' + b.status}>{b.status.replace('_', ' ')}</span>
         </div>
       ))}

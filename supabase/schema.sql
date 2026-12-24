@@ -27,6 +27,9 @@ create table bookings (
   status text not null default 'pending',
   price int not null,
   reject_reason text,
+  passport text,
+  bags int default 0,
+  meal text default 'none',
   created_at timestamptz default now()
 );
 create unique index one_seat_per_flight on bookings(flight_id, seat) where status <> 'rejected';

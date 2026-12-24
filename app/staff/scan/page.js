@@ -55,11 +55,12 @@ export default function Scan() {
   return (
     <main style={{ textAlign: 'center' }}>
       <div className="tabs" style={{ justifyContent: 'center' }}>
+        <button className={mode === 'desk' ? '' : 'ghost'} onClick={() => setMode('desk')}>Check-in desk</button>
         <button className={mode === 'security' ? '' : 'ghost'} onClick={() => setMode('security')}>Security</button>
         <button className={mode === 'gate' ? '' : 'ghost'} onClick={() => setMode('gate')}>Boarding gate</button>
         <Link className="btn ghost" href="/staff">Back</Link>
       </div>
-      <p className="muted">Scanning for: <b>{mode === 'security' ? 'security check' : 'boarding gate'}</b></p>
+      <p className="muted">Scanning for: <b>{{ desk: 'check-in desk and bag drop', security: 'security check', gate: 'boarding gate' }[mode]}</b></p>
       <div id="reader" />
       {camErr && <p className="err">{camErr}</p>}
       <form onSubmit={(e) => { e.preventDefault(); check(manual); }} style={{ maxWidth: 320, margin: '0 auto' }}>

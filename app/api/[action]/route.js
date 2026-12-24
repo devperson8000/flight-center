@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '../../../lib/db';
+import { SEATS, BAG_PRICE, MEALS } from '../../../lib/seats';
 export const dynamic = 'force-dynamic';
 
 const ok = (d = {}) => NextResponse.json(d);
@@ -26,10 +27,7 @@ export async function POST(req, { params }) {
       if (name.length < 2) return fail('Enter your full name');
       if (!/^\d{4}$/.test(b.pin || '')) return fail('PIN must be 4 digits');
       const { data, error } = await s.from('users').insert({ name, pin: b.pin }).select().single();
-      if (error) {
-    if (error.code === '23505') return fail('That name is already taken. Log in instead.');
-      return fail('Database error: ' + error.message, 500);
-    }
+      if (error) return fail('That name is already taken. Log in instead.');
       await s.rpc('charge', { p_user: data.id, p_amount: 500, p_desc: 'Welcome deposit' });
       return ok({ user: { uid: data.id, pin: data.pin, name: data.name } });
     }
@@ -60,12 +58,17 @@ export async function POST(req, { params }) {
       if (!f) return fail('Flight not found');
       if (['Departed', 'Cancelled'].includes(f.status)) return fail('This flight is closed for booking');
       const name = (b.passenger_name || '').trim();
-      if (!name || !b.seat) return fail('Enter the passenger name and pick a seat');
-      const paid = await s.rpc('charge', { p_user: u.id, p_amount: -f.price, p_desc: `Flight ${f.code} to ${f.destination}, seat ${b.seat}` });
+      const passport = (b.passport || '').trim().toUpperCase();
+      if (!name || !SEATS.includes(b.seat)) return fail('Enter the passenger name and pick a seat');
+      if (passport.length < 5) return fail('Enter your passport or ID number (at least 5 characters)');
+      const bags = Math.min(2, Math.max(0, parseInt(b.bags) || 0));
+      const meal = MEALS[b.meal] ? b.meal : 'none';
+      const total = f.price + bags * BAG_PRICE + MEALS[meal].price;
+      const paid = await s.rpc('charge', { p_user: u.id, p_amount: -total, p_desc: `Flight ${f.code} to ${f.destination}, seat ${b.seat}` });
       if (!paid.data) return fail('Not enough money in your bank account');
-      const { data, error } = await s.from('bookings').insert({ ref: refGen(), user_id: u.id, flight_id: f.id, passenger_name: name, seat: b.seat, price: f.price }).select().single();
+      const { data, error } = await s.from('bookings').insert({ ref: refGen(), user_id: u.id, flight_id: f.id, passenger_name: name, seat: b.seat, price: total, passport, bags, meal }).select().single();
       if (error) {
-        await s.rpc('charge', { p_user: u.id, p_amount: f.price, p_desc: `Refund: seat ${b.seat} was taken` });
+        await s.rpc('charge', { p_user: u.id, p_amount: total, p_desc: `Refund: seat ${b.seat} was taken` });
         return fail('Someone just took that seat. Pick another.');
       }
       return ok({ booking: data });
@@ -73,8 +76,9 @@ export async function POST(req, { params }) {
     if (a === 'checkin') {
       const u = await auth(b);
       if (!u) return fail('Please log in again', 401);
-      const { data } = await s.from('bookings').select('*').eq('id', b.booking_id).eq('user_id', u.id).maybeSingle();
+      const { data } = await s.from('bookings').select('*, flights(status)').eq('id', b.booking_id).eq('user_id', u.id).maybeSingle();
       if (!data || data.status !== 'approved') return fail('This booking is not approved yet');
+      if (!['Check-in Open', 'Boarding', 'Final Call', 'Delayed'].includes(data.flights.status)) return fail('Check-in has not opened for this flight yet. Try again soon.');
       await s.from('bookings').update({ status: 'checked_in' }).eq('id', data.id);
       return ok();
     }
@@ -138,15 +142,21 @@ export async function POST(req, { params }) {
       if (bk.status === 'pending') return bad('Not approved', 'Booking is still waiting for approval.');
       if (bk.status === 'rejected') return bad('Booking rejected', bk.reject_reason || '');
       if (bk.status === 'approved') return bad('Not checked in', 'Passenger has not checked in online.');
+      const up = (st) => s.from('bookings').update({ status: st }).eq('id', bk.id);
+      if (b.mode === 'desk') {
+        if (bk.status === 'checked_in') { await up('desk'); return good('Desk check passed', `Passport ${bk.passport}. Bags: ${bk.bags}. Seat ${bk.seat}. Check the passport matches.`); }
+        return bad('Already at desk', 'This passenger has already been through the check-in desk.');
+      }
       if (b.mode === 'security') {
-        if (bk.status === 'checked_in') { await s.from('bookings').update({ status: 'security' }).eq('id', bk.id); return good('Security cleared', info); }
+        if (bk.status === 'desk') { await up('security'); return good('Security cleared', info); }
+        if (bk.status === 'checked_in') return bad('Go to the check-in desk', 'Passenger must show ID and drop bags first.');
         return bad('Already screened', bk.status === 'boarded' ? 'Passenger already boarded.' : 'Passenger already passed security.');
       }
       if (b.mode === 'gate') {
         if (bk.status === 'boarded') return bad('Already boarded', info);
-        if (bk.status === 'checked_in') return bad('Skipped security', 'Send passenger to security first.');
+        if (bk.status !== 'security') return bad('Skipped a step', 'Send passenger to the check-in desk and security first.');
         if (!['Boarding', 'Final Call'].includes(bk.flights.status)) return bad('Gate not open', `Flight ${bk.flights.code} is ${bk.flights.status}.`);
-        await s.from('bookings').update({ status: 'boarded' }).eq('id', bk.id);
+        await up('boarded');
         return good('Welcome aboard', info);
       }
       return fail('Unknown scan mode');
