@@ -1,0 +1,131 @@
+name: Replace repository from uploaded ZIP
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: replace-from-release-zip-${{ github.event.repository.default_branch || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  replace-repository:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Download the ZIP attached to this release
+        id: archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/flight-center-upload"
+          gh release download "$RELEASE_TAG" \
+            --pattern '*.zip' \
+            --dir "$RUNNER_TEMP/flight-center-upload"
+          shopt -s nullglob
+          files=("$RUNNER_TEMP/flight-center-upload"/*.zip)
+          if [[ ${#files[@]} -ne 1 ]]; then
+            echo "Expected exactly one .zip asset on release '$RELEASE_TAG'; found ${#files[@]}." >&2
+            exit 1
+          fi
+          echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Validate and extract uploaded ZIP
+        env:
+          ZIP_PATH: ${{ steps.archive.outputs.path }}
+          EXTRACT_DIR: ${{ runner.temp }}/flight-center-extracted
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import stat
+          import zipfile
+
+          archive = pathlib.Path(os.environ["ZIP_PATH"])
+          output = pathlib.Path(os.environ["EXTRACT_DIR"])
+          output.mkdir(parents=True, exist_ok=True)
+
+          max_entries = 30000
+          max_uncompressed = 2 * 1024 * 1024 * 1024
+          total = 0
+
+          with zipfile.ZipFile(archive) as zf:
+              infos = zf.infolist()
+              if not infos:
+                  raise SystemExit("The uploaded ZIP is empty.")
+              if len(infos) > max_entries:
+                  raise SystemExit("The ZIP contains too many entries.")
+
+              for info in infos:
+                  name = info.filename.replace("\\\\", "/")
+                  path = pathlib.PurePosixPath(name)
+                  mode = (info.external_attr >> 16) & 0o170000
+                  if path.is_absolute() or ".." in path.parts or (path.parts and ":" in path.parts[0]):
+                      raise SystemExit(f"Unsafe path in ZIP: {info.filename}")
+                  if ".git" in path.parts:
+                      raise SystemExit(f"The ZIP must not contain Git metadata: {info.filename}")
+                  if any(ord(char) < 32 for char in name):
+                      raise SystemExit(f"Control characters are not accepted in ZIP paths: {info.filename}")
+                  if mode == stat.S_IFLNK:
+                      raise SystemExit(f"Symbolic links are not accepted: {info.filename}")
+                  total += info.file_size
+                  if total > max_uncompressed:
+                      raise SystemExit("The ZIP expands beyond the 2 GiB safety limit.")
+
+              zf.extractall(output)
+
+          entries = list(output.iterdir())
+          root = entries[0] if len(entries) == 1 and entries[0].is_dir() else output
+          print(f"ZIP extracted successfully. Project root: {root}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write(f"PROJECT_ZIP_ROOT={root}\\n")
+          PY
+
+      - name: Replace all project files (keep this importer)
+        shell: bash
+        run: |
+          set -euo pipefail
+          importer='.github/workflows/replace-from-release-zip.yml'
+          backup="$RUNNER_TEMP/replace-from-release-zip.yml"
+          if [[ ! -f "$importer" ]]; then
+            echo "Importer workflow is missing from the checked-out branch." >&2
+            exit 1
+          fi
+          mkdir -p "$(dirname "$backup")"
+          cp "$importer" "$backup"
+
+          find . -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf -- {} +
+          cp -a "$PROJECT_ZIP_ROOT"/. .
+
+          mkdir -p "$(dirname "$importer")"
+          cp "$backup" "$importer"
+
+      - name: Commit and push replacement
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all
+          if git diff --cached --quiet; then
+            echo 'The ZIP contents match the current repository; nothing to commit.'
+            exit 0
+          fi
+          git commit -m "Replace repository from release ZIP: ${RELEASE_TAG}"
+          git push origin "HEAD:${DEFAULT_BRANCH}"
