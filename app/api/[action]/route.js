@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '../../../lib/db';
-import { SEATS, BAG_PRICE, MEALS } from '../../../lib/seats';
+import { SEATS, BAG_PRICE, MEALS, FIRST_CLASS_SEATS, FIRST_CLASS_SURCHARGE } from '../../../lib/seats';
 export const dynamic = 'force-dynamic';
 
 const ok = (d = {}) => NextResponse.json(d);
@@ -25,7 +25,7 @@ export async function POST(req, { params }) {
     if (a === 'register') {
       const name = (b.name || '').trim();
       if (name.length < 2) return fail('Enter your full name');
-      if (!/^\d{4}$/.test(b.pin || '')) return fail('PIN must be 4 digits');
+      if (!/^\\d{4}$/.test(b.pin || '')) return fail('PIN must be 4 digits');
       const { data, error } = await s.from('users').insert({ name, pin: b.pin }).select().single();
       if (error) return fail('That name is already taken. Log in instead.');
       await s.rpc('charge', { p_user: data.id, p_amount: 500, p_desc: 'Welcome deposit' });
@@ -63,10 +63,11 @@ export async function POST(req, { params }) {
       if (passport.length < 5) return fail('Enter your passport or ID number (at least 5 characters)');
       const bags = Math.min(2, Math.max(0, parseInt(b.bags) || 0));
       const meal = MEALS[b.meal] ? b.meal : 'none';
-      const total = f.price + bags * BAG_PRICE + MEALS[meal].price;
-      const paid = await s.rpc('charge', { p_user: u.id, p_amount: -total, p_desc: `Flight ${f.code} to ${f.destination}, seat ${b.seat}` });
+      const seatSurcharge = FIRST_CLASS_SEATS.includes(b.seat) ? FIRST_CLASS_SURCHARGE : 0;
+      const total = f.price + seatSurcharge + bags * BAG_PRICE + MEALS[meal].price;
+      const paid = await s.rpc('charge', { p_user: u.id, p_amount: -total, p_desc: `Flight ${f.code} to ${f.destination}, seat ${b.seat}${seatSurcharge ? ' (First Class)' : ''}` });
       if (!paid.data) return fail('Not enough money in your bank account');
-      const { data, error } = await s.from('bookings').insert({ ref: refGen(), user_id: u.id, flight_id: f.id, passenger_name: name, seat: b.seat, price: total, passport, bags, meal }).select().single();
+      const { data, error } = await s.from('bookings').insert({ ref: refGen(), user_id: u.id, flight_id: f.id, passenger_name: name, seat: b.seat, status: 'pending', price: total, passport, bags, meal }).select().single();
       if (error) {
         await s.rpc('charge', { p_user: u.id, p_amount: total, p_desc: `Refund: seat ${b.seat} was taken` });
         return fail('Someone just took that seat. Pick another.');
@@ -138,7 +139,7 @@ export async function POST(req, { params }) {
       const who = { name: bk.passenger_name, detail: '' };
       const bad = (title, detail) => ok({ valid: false, title, name: bk.passenger_name, detail });
       const good = (title, detail) => ok({ valid: true, title, name: bk.passenger_name, detail });
-      const info = `${bk.flights.code} to ${bk.flights.destination}, seat ${bk.seat}`;
+      const info = `${bk.flights.code} to ${bk.flights.destination}, seat ${bk.seat}${FIRST_CLASS_SEATS.includes(bk.seat) ? ' (First Class)' : ''}`;
       if (bk.status === 'pending') return bad('Not approved', 'Booking is still waiting for approval.');
       if (bk.status === 'rejected') return bad('Booking rejected', bk.reject_reason || '');
       if (bk.status === 'approved') return bad('Not checked in', 'Passenger has not checked in online.');
