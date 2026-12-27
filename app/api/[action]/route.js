@@ -145,7 +145,7 @@ export async function POST(req, { params }) {
       if (bk.status === 'approved') return bad('Not checked in', 'Passenger has not checked in online.');
       const up = (st) => s.from('bookings').update({ status: st }).eq('id', bk.id);
       if (b.mode === 'desk') {
-        if (bk.status === 'checked_in') { await up('desk'); return good('Desk check passed', `Passport ${bk.passport}. Bags: ${bk.bags}. Seat ${bk.seat}. Check the passport matches.`); }
+        if (bk.status === 'checked_in') { await up('desk'); return good('Desk check passed', `Passport ${bk.passport}. Bags: ${bk.bags}. Seat ${bk.seat}${FIRST_CLASS_SEATS.includes(bk.seat) ? ' (First Class)' : ''}. Check the passport matches.`); }
         return bad('Already at desk', 'This passenger has already been through the check-in desk.');
       }
       if (b.mode === 'security') {
