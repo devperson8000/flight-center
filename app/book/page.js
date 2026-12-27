@@ -16,34 +16,55 @@ export default function Book() {
   const [bags, setBags] = useState(0);
   const [meal, setMeal] = useState('none');
   const [err, setErr] = useState('');
+  const [loadingFlights, setLoadingFlights] = useState(true);
+  const [loadingSeats, setLoadingSeats] = useState(false);
+  const [paying, setPaying] = useState(false);
   useEffect(() => {
     const x = getUser(); if (!x) { r.push('/'); return; }
     setU(x); setPname(x.name);
-    api('flights').then((d) => setFlights(d.flights));
-    api('me', x).then(setMe).catch(() => {});
+    api('flights').then((d) => setFlights(d.flights || [])).catch((e) => setErr(`Could not load flights: ${e.message}`)).finally(() => setLoadingFlights(false));
+    api('me', x).then(setMe).catch((e) => setErr(`Could not load your account: ${e.message}`));
   }, []);
-  async function pick(fl) { setF(fl); setSeat(''); setErr(''); const d = await api('seats', { flight_id: fl.id }); setTaken(d.taken); }
+  async function pick(fl) {
+    setF(fl); setSeat(''); setErr(''); setTaken([]); setLoadingSeats(true);
+    try {
+      const d = await api('seats', { flight_id: fl.id });
+      setTaken(d.taken || []);
+    } catch (e) {
+      setErr(`Flight selected, but seat availability could not be loaded: ${e.message}. Please try selecting it again.`);
+    } finally { setLoadingSeats(false); }
+  }
   const seatSurcharge = FIRST_CLASS_SEATS.includes(seat) ? FIRST_CLASS_SURCHARGE : 0;
   const total = f ? f.price + seatSurcharge + bags * BAG_PRICE + MEALS[meal].price : 0;
   async function pay() {
-    setErr('');
-    try { await api('book', { ...u, flight_id: f.id, seat, passenger_name: pname, passport, bags, meal }); r.push('/trips'); }
-    catch (x) { setErr(x.message); pick(f); }
+    if (!f || !seat || !pname.trim() || !passport.trim() || paying) return;
+    setErr(''); setPaying(true);
+    try {
+      await api('book', { ...u, flight_id: f.id, seat, passenger_name: pname, passport, bags, meal });
+      r.push('/trips');
+    } catch (x) {
+      setErr(x.message);
+      try { const d = await api('seats', { flight_id: f.id }); setTaken(d.taken || []); }
+      catch (refreshError) { setErr(`${x.message} (Could not refresh seat availability: ${refreshError.message})`); }
+    } finally { setPaying(false); }
   }
   return (
     <main>
       <h1>Book a flight</h1>
       {me && <p className="muted">Bank balance: <b>{money(me.user.balance)}</b></p>}
+      {loadingFlights && <div className="card muted">Loading available flights…</div>}
+      {!loadingFlights && !flights.length && <div className="card">No flights are available right now. Please try again shortly.</div>}
       {flights.map((fl) => (
         <div className="card row" key={fl.id}>
           <div><b>{fl.code}</b> &nbsp;{fl.origin} to <b>{fl.destination}</b><br /><span className="muted">Departs {fmtTime(fl.depart_at)}, gate {fl.gate}, {fl.status}</span></div>
-          <div><b>From {money(fl.price)}</b> <button onClick={() => pick(fl)} disabled={['Departed', 'Cancelled'].includes(fl.status)}>Select</button></div>
+          <div><b>From {money(fl.price)}</b> <button type="button" onClick={() => pick(fl)} disabled={['Departed', 'Cancelled'].includes(fl.status) || loadingSeats}>{f?.id === fl.id ? 'Selected' : 'Select'}</button></div>
         </div>
       ))}
       {f && (
         <div className="card">
           <h2 style={{ marginTop: 0 }}>{f.code} to {f.destination}</h2>
           <b>1. Choose your seat</b>
+          {loadingSeats && <p className="muted">Checking which seats are available…</p>}
           <p className="muted">First Class is in the front row (seats 1A and 1B), with extra legroom and a more premium position. First Class costs an extra {money(FIRST_CLASS_SURCHARGE)}. Seats 2A–3B are standard seats.</p>
           <div className="seat-legend">
             <span className="chip first-class-chip">★ First Class +{money(FIRST_CLASS_SURCHARGE)}</span>
@@ -78,8 +99,8 @@ export default function Book() {
             <div><span>Meal</span><b>{money(MEALS[meal].price)}</b></div>
             <div className="price-total"><span>Total</span><b>{money(total)}</b></div>
           </div>
-          {err && <p className="err">{err}</p>}
-          <button disabled={!seat || !pname || !passport} onClick={pay}>Pay {money(total)}{seat ? ` for seat ${seat}` : ''}</button>
+          {err && <p className="err" role="alert">{err}</p>}
+          <button type="button" disabled={!seat || !pname.trim() || !passport.trim() || loadingSeats || paying} onClick={pay}>{paying ? 'Processing booking…' : `Pay ${money(total)}${seat ? ` for seat ${seat}` : ''}`}</button>
         </div>
       )}
       {!f && err && <p className="err">{err}</p>}
@@ -88,6 +109,6 @@ export default function Book() {
   function seatBtn(id) {
     const t = taken.includes(id);
     const firstClass = FIRST_CLASS_SEATS.includes(id);
-    return <button key={id} disabled={t} className={'seat' + (t ? ' taken' : '') + (seat === id ? ' sel' : '') + (firstClass ? ' first-class' : '')} onClick={() => setSeat(id)}>{id}{firstClass && <small>First Class</small>}</button>;
+    return <button key={id} disabled={t} className={'seat' + (t ? ' taken' : '') + (seat === id ? ' sel' : '') + (firstClass ? ' first-class' : '')} type="button" onClick={() => setSeat(id)}>{id}{firstClass && <small>First Class</small>}</button>;
   }
 }
