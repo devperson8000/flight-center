@@ -4,15 +4,11 @@ import { usePathname } from 'next/navigation';
 export default function Nav() {
   const p = usePathname();
   if (p === '/board' || p === '/staff/scan') return null;
+  const links = [['/','Home'],['/book','Book a flight'],['/trips','My trips'],['/bank','Bank'],['/board','Departures'],['/staff','Staff']];
   return (
     <nav>
-      <b>Flight Center</b>
-      <Link href="/">Home</Link>
-      <Link href="/book">Book</Link>
-      <Link href="/trips">My trips</Link>
-      <Link href="/bank">Bank</Link>
-      <Link href="/board">Departures</Link>
-      <Link href="/staff">Staff</Link>
+      <b>✦ FLIGHT CENTER</b>
+      {links.map(([href,label]) => <Link key={href} href={href} aria-current={p === href ? 'page' : undefined}>{label}</Link>)}
     </nav>
   );
 }
