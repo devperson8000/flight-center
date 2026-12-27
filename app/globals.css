@@ -44,7 +44,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .boardpage th{color:#8ba0b5;text-align:left;font-weight:400;padding:8px;border-bottom:2px solid #223547}
 .boardpage td{padding:12px 8px;border-bottom:1px solid #223547;font-variant-numeric:tabular-nums}
 .boardpage td.st{color:var(--yellow);font-weight:700}
-.boardpage td.st.Boarding,.boardpage td.st.Final\\ Call{color:#5be08c}
+.boardpage td.st.Boarding,.boardpage td.st[class~="Final Call"]{color:#5be08c}
 .boardpage td.st.Cancelled,.boardpage td.st.Delayed{color:#ff6b78}
 .tabs{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
 .result{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;padding:24px;cursor:pointer}
