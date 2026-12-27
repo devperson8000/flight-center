@@ -44,7 +44,7 @@ export default function Book() {
         <div className="card">
           <h2 style={{ marginTop: 0 }}>{f.code} to {f.destination}</h2>
           <b>1. Choose your seat</b>
-          <p className="muted">First Class is in the front row (seats 1A and 1B), with extra legroom and a more premium position. First Class costs an extra {money(FIRST_CLASS_SURCHARGE)}. Seats 2A–4B are standard seats.</p>
+          <p className="muted">First Class is in the front row (seats 1A and 1B), with extra legroom and a more premium position. First Class costs an extra {money(FIRST_CLASS_SURCHARGE)}. Seats 2A–3B are standard seats.</p>
           <div className="seat-legend">
             <span className="chip first-class-chip">★ First Class +{money(FIRST_CLASS_SURCHARGE)}</span>
             <span className="chip">Standard seat</span>
