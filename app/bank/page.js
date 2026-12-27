@@ -8,8 +8,8 @@ export default function Bank() {
   const [u, setU] = useState(null);
   useEffect(() => { const x = getUser(); if (!x) r.push('/'); else setU(x); }, []);
   const fn = useCallback(() => (u ? api('me', u) : Promise.resolve(null)), [u]);
-  const [d] = usePoll(fn, 3000);
-  if (!d) return <main><h1>Bank</h1></main>;
+  const [d, load, loadError] = usePoll(fn, 3000);
+  if (!d) return <main><h1>Bank</h1>{loadError ? <div className="card"><p className="err" role="alert">{loadError}</p><button type="button" onClick={load}>Try again</button></div> : <p className="muted">Loading your account…</p>}</main>;
   return (
     <main>
       <h1>Flight Center Bank</h1>
