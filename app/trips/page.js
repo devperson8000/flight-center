@@ -19,12 +19,13 @@ export default function Trips() {
   const [u, setU] = useState(null);
   useEffect(() => { const x = getUser(); if (!x) r.push('/'); else setU(x); }, []);
   const fn = useCallback(() => (u ? api('me', u) : Promise.resolve(null)), [u]);
-  const [d, load] = usePoll(fn, 4000);
+  const [d, load, loadError] = usePoll(fn, 4000);
   async function checkin(id) { try { await api('checkin', { ...u, booking_id: id }); load(); } catch (e) { alert(e.message); } }
   const bks = d?.bookings || [];
   return (
     <main>
       <h1>My trips</h1>
+      {loadError && <div className="card"><p className="err" role="alert">{loadError}</p><button type="button" className="ghost" onClick={load}>Try again</button></div>}
       {d && !bks.length && <p className="muted">No trips yet. Book a flight to get started.</p>}
       {bks.map((b) => {
         const dep = new Date(b.flights.depart_at);
