@@ -25,7 +25,7 @@ export async function POST(req, { params }) {
     if (a === 'register') {
       const name = (b.name || '').trim();
       if (name.length < 2) return fail('Enter your full name');
-      if (!/^\\d{4}$/.test(b.pin || '')) return fail('PIN must be 4 digits');
+      if (!/^\d{4}$/.test(b.pin || '')) return fail('PIN must be 4 digits');
       const { data, error } = await s.from('users').insert({ name, pin: b.pin }).select().single();
       if (error) return fail('That name is already taken. Log in instead.');
       await s.rpc('charge', { p_user: data.id, p_amount: 500, p_desc: 'Welcome deposit' });
