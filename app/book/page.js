@@ -32,7 +32,10 @@ export default function Book() {
       setTaken(d.taken || []);
     } catch (e) {
       setErr(`Flight selected, but seat availability could not be loaded: ${e.message}. Please try selecting it again.`);
-    } finally { setLoadingSeats(false); }
+    } finally {
+      setLoadingSeats(false);
+      requestAnimationFrame(() => document.getElementById('booking-details')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
   }
   const seatSurcharge = FIRST_CLASS_SEATS.includes(seat) ? FIRST_CLASS_SURCHARGE : 0;
   const total = f ? f.price + seatSurcharge + bags * BAG_PRICE + MEALS[meal].price : 0;
@@ -61,7 +64,7 @@ export default function Book() {
         </div>
       ))}
       {f && (
-        <div className="card">
+        <div className="card" id="booking-details" style={{ scrollMarginTop: 24 }}>
           <h2 style={{ marginTop: 0 }}>{f.code} to {f.destination}</h2>
           <b>1. Choose your seat</b>
           {loadingSeats && <p className="muted">Checking which seats are available…</p>}
