@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { api, getUser, fmtTime } from '../../lib/api';
 import { usePoll } from '../../lib/usePoll';
-import { MEALS, ticketNo, boardGroup } from '../../lib/seats';
+import { MEALS, ticketNo, boardGroup, FIRST_CLASS_SEATS } from '../../lib/seats';
 const LABEL = { pending: 'Waiting for approval', approved: 'Approved', checked_in: 'Checked in online', desk: 'Bags dropped', security: 'Through security', boarded: 'Boarded', rejected: 'Rejected' };
 const HINT = {
   pending: 'Staff are reviewing your booking. This page updates by itself.',
@@ -28,12 +28,15 @@ export default function Trips() {
       {d && !bks.length && <p className="muted">No trips yet. Book a flight to get started.</p>}
       {bks.map((b) => {
         const dep = new Date(b.flights.depart_at);
+        const firstClass = FIRST_CLASS_SEATS.includes(b.seat);
         return (
           <div key={b.id}>
             <div className="card">
               <div className="row">
-                <div><b>{b.flights.code}</b> to {b.flights.destination}, seat {b.seat}<br /><span className="muted">{b.passenger_name}, ref {b.ref}</span>
-                  {b.status === 'rejected' && <><br /><span className="err">{b.reject_reason}. Your money was refunded.</span></>}</div>
+                <div><b>{b.flights.code}</b> to {b.flights.destination}, seat {b.seat}{' '}
+                  {firstClass && <span className="chip first-class-chip">First Class</span>}<br /><span className="muted">{b.passenger_name}, ref {b.ref}</span>
+                  {b.status === 'rejected' && <><br /><span className="err">{b.reject_reason}. Your money was refunded.</span></>}
+                </div>
                 <div>
                   <span className={'chip ' + b.status}>{LABEL[b.status]}</span>{' '}
                   {b.status === 'approved' && <button onClick={() => checkin(b.id)}>Check in</button>}
@@ -43,7 +46,7 @@ export default function Trips() {
             </div>
             {['checked_in', 'desk', 'security', 'boarded'].includes(b.status) && (
               <div className="pass">
-                <div className="top"><span>Flight Center</span><span>Boarding pass</span></div>
+                <div className="top"><span>Flight Center</span><span>{firstClass ? 'First Class Boarding Pass' : 'Boarding pass'}</span></div>
                 <div className="body">
                   <div className="grid">
                     <div><small>Passenger</small><span className="big sm">{b.passenger_name}</span></div>
@@ -51,6 +54,7 @@ export default function Trips() {
                     <div><small>From</small><span className="big sm">{b.flights.origin}</span></div>
                     <div><small>To</small><span className="big sm">{b.flights.destination}</span></div>
                     <div><small>Seat</small><span className="big">{b.seat}</span></div>
+                    <div><small>Cabin</small><span className="big sm">{firstClass ? 'First Class' : 'Standard'}</span></div>
                     <div><small>Gate</small><span className="big">{b.flights.gate}</span></div>
                     <div><small>Boarding time</small><span className="big">{fmtTime(dep.getTime() - 20 * 60000)}</span></div>
                     <div><small>Departs</small><span className="big">{fmtTime(dep)}</span></div>
