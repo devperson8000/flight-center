@@ -38,7 +38,7 @@ export default function Home() {
             <label>Full name, as on your ID</label>
             <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="Enter your full name" required />
             <label>4-digit PIN</label>
-            <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\\D/g,'').slice(0,4))} inputMode="numeric" maxLength={4} type="password" placeholder="••••" required />
+            <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g,'').slice(0,4))} inputMode="numeric" maxLength={4} type="password" placeholder="••••" required />
             {err && <p className="err">{err}</p>}
             <button type="submit" disabled={busy} style={{width:'100%'}}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in to Flight Center →' : 'Create passenger account →'}</button>
           </form>
