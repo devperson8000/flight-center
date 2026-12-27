@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, fmtTime, money } from '../../lib/api';
 import { usePoll } from '../../lib/usePoll';
+import { FIRST_CLASS_SEATS } from '../../lib/seats';
 const STAT = ['Scheduled', 'Check-in Open', 'Boarding', 'Final Call', 'Delayed', 'Departed', 'Cancelled'];
 
 export default function Staff() {
@@ -57,7 +58,10 @@ function Approvals({ pw }) {
       <h2>Waiting for approval</h2>
       {list.filter((b) => b.status === 'pending').map((b) => (
         <div className="card row" key={b.id}>
-          <div><b>{b.passenger_name}</b>, {b.flights.code} to {b.flights.destination}, seat {b.seat}<br /><span className="muted">Account {b.users.name}, ref {b.ref}, paid {money(b.price)}<br />Passport/ID: <b>{b.passport}</b>, bags {b.bags}, meal {b.meal}</span></div>
+          <div><b>{b.passenger_name}</b>, {b.flights.code} to {b.flights.destination}, seat {b.seat}{' '}
+            {FIRST_CLASS_SEATS.includes(b.seat) && <span className="chip first-class-chip">First Class</span>}<br />
+            <span className="muted">Account {b.users.name}, ref {b.ref}, paid {money(b.price)}<br />Passport/ID: <b>{b.passport}</b>, bags {b.bags}, meal {b.meal}</span>
+          </div>
           <div><button className="green" onClick={() => decide(b.id, true)}>Approve</button> <button className="red" onClick={() => decide(b.id, false)}>Reject</button></div>
         </div>
       ))}
@@ -65,7 +69,10 @@ function Approvals({ pw }) {
       <h2>All passengers</h2>
       {list.filter((b) => b.status !== 'pending').map((b) => (
         <div className="card row" key={b.id}>
-          <div>{b.passenger_name}, {b.flights.code}, seat {b.seat} <span className="muted">({b.ref}, bags {b.bags}, meal {b.meal})</span></div>
+          <div>{b.passenger_name}, {b.flights.code}, seat {b.seat}{' '}
+            {FIRST_CLASS_SEATS.includes(b.seat) && <span className="chip first-class-chip">First Class</span>}
+            <span className="muted"> ({b.ref}, bags {b.bags}, meal {b.meal})</span>
+          </div>
           <span className={'chip ' + b.status}>{b.status.replace('_', ' ')}</span>
         </div>
       ))}
